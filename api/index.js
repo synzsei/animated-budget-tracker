@@ -3,4 +3,15 @@
 const path = require('node:path');
 const { createRequestHandler } = require('expo-server/adapter/vercel');
 
-module.exports = createRequestHandler({ build: path.join(__dirname, '../dist/server') });
+const handle = createRequestHandler({ build: path.join(__dirname, '../dist/server') });
+
+module.exports = async (request, response) => {
+  try {
+    await handle(request, response);
+  } catch (error) {
+    // Left uncaught, one failed request would stop the server for everyone it is answering.
+    console.error(error);
+    if (!response.headersSent) response.writeHead(500);
+    response.end();
+  }
+};
