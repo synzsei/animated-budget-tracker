@@ -8,6 +8,11 @@ export class ServerFailedError extends Error {
   name = 'ServerFailedError';
 }
 
+/** The session has ended, for example because it was left unused for too long. */
+export class SignedOutError extends Error {
+  name = 'SignedOutError';
+}
+
 export type RefusalReason =
   | 'invalid-email'
   | 'password-too-short'

@@ -1,7 +1,9 @@
-const day = 24 * 60 * 60 * 1000;
+export const seconds = 1000;
+export const minutes = 60 * seconds;
+export const days = 24 * 60 * minutes;
 
 /** Lets a test move the date forward, while everything that waits on a real timer still works. */
-export async function withClock(run: (passDays: (days: number) => void) => Promise<void>) {
+export async function withClock(run: (letPass: (milliseconds: number) => void) => Promise<void>) {
   jest.useFakeTimers({
     doNotFake: [
       'hrtime',
@@ -17,7 +19,7 @@ export async function withClock(run: (passDays: (days: number) => void) => Promi
     ],
   });
   try {
-    await run((days) => jest.setSystemTime(Date.now() + days * day));
+    await run((milliseconds) => jest.setSystemTime(Date.now() + milliseconds));
   } finally {
     jest.useRealTimers();
   }

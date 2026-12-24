@@ -3,10 +3,10 @@ import { useRouter } from 'expo-router';
 import { useState } from 'react';
 
 import { useSignIn, useUnconfirmed } from '@/account-state';
-import { data, RefusedError } from '@/data';
+import { data } from '@/data';
 import { Button } from '@/ui/button';
-import { explain } from '@/ui/explain';
-import { FormScreen } from '@/ui/form-screen';
+import { explain, needsConfirmation } from '@/ui/explain';
+import { ScrollingScreen } from '@/ui/scrolling-screen';
 import { Message } from '@/ui/message';
 import { TextField } from '@/ui/text-field';
 
@@ -18,15 +18,12 @@ export default function SignInScreen() {
   const signIn = useSignIn();
   const requestCode = useMutation({ mutationFn: data.requestNewCode });
 
-  const unconfirmed =
-    signIn.error instanceof RefusedError && signIn.error.reason === 'email-not-confirmed';
-
   function submit() {
     signIn.mutate(
       { email, password },
       {
         onError: (error) => {
-          if (!(error instanceof RefusedError) || error.reason !== 'email-not-confirmed') return;
+          if (!needsConfirmation(error)) return;
           // The code from signing up has probably expired. If this fails, the next screen can retry.
           requestCode.mutate(email);
           setUnconfirmed({ email, password });
@@ -37,7 +34,7 @@ export default function SignInScreen() {
   }
 
   return (
-    <FormScreen title="Welcome back" intro="Sign in to your Sundown account.">
+    <ScrollingScreen title="Welcome back" intro="Sign in to your Sundown account.">
       <TextField
         label="Email"
         value={email}
@@ -57,7 +54,9 @@ export default function SignInScreen() {
         textContentType="password"
         onSubmitEditing={submit}
       />
-      {signIn.error && !unconfirmed && <Message kind="problem">{explain(signIn.error)}</Message>}
+      {signIn.error && !needsConfirmation(signIn.error) && (
+        <Message kind="problem">{explain(signIn.error)}</Message>
+      )}
       <Button
         title="Sign in"
         onPress={submit}
@@ -65,6 +64,6 @@ export default function SignInScreen() {
         disabled={!email || !password}
       />
       <Button title="Create an account" look="link" onPress={() => router.push('/sign-up')} />
-    </FormScreen>
+    </ScrollingScreen>
   );
 }

@@ -8,6 +8,7 @@ The phone app and its server live in this one Expo project:
 | ---------------- | ------------------------------------------------------------------------------ |
 | `src/app/`       | Screens, and the server's API routes (`+api.ts` files)                         |
 | `src/ui/`        | What screens are built from: buttons, fields, messages                         |
+| `src/account-…`  | Who is signed in, for screens, and the rules for passwords and codes           |
 | `src/data/`      | The phone data layer, the only thing screens talk to                           |
 | `src/server/`    | Database, accounts and email. Import it only from API routes, never a screen   |
 | `drizzle/`       | Database migrations, applied in order                                          |

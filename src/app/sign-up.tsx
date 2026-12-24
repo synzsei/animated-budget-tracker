@@ -2,11 +2,12 @@ import { useMutation } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
 
+import { minPasswordLength } from '@/account-rules';
 import { useUnconfirmed } from '@/account-state';
-import { data, minPasswordLength } from '@/data';
+import { data } from '@/data';
 import { Button } from '@/ui/button';
 import { explain } from '@/ui/explain';
-import { FormScreen } from '@/ui/form-screen';
+import { ScrollingScreen } from '@/ui/scrolling-screen';
 import { Message } from '@/ui/message';
 import { TextField } from '@/ui/text-field';
 
@@ -26,7 +27,7 @@ export default function SignUpScreen() {
   const submit = () => signUp.mutate({ email, password });
 
   return (
-    <FormScreen
+    <ScrollingScreen
       title="Create your account"
       intro="We'll email you a code to make sure the address is yours.">
       <TextField
@@ -61,6 +62,6 @@ export default function SignUpScreen() {
         look="link"
         onPress={() => router.dismissTo('/sign-in')}
       />
-    </FormScreen>
+    </ScrollingScreen>
   );
 }

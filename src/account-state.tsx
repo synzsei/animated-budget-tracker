@@ -1,9 +1,37 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  QueryCache,
+  QueryClient,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query';
 import { createContext, use, useEffect, useState, type ReactNode } from 'react';
 
-import { data, type Account } from '@/data';
+import { data, SignedOutError, type Account, type Credentials } from '@/data';
 
 const accountKey = ['account'];
+
+export function createQueryClient(): QueryClient {
+  const queryClient = new QueryClient({
+    // Report a failure at once and let the person retry, instead of retrying silently for a while.
+    defaultOptions: { queries: { retry: false } },
+    queryCache: new QueryCache({
+      onError: (error) => {
+        if (error instanceof SignedOutError) checkSession(queryClient);
+      },
+    }),
+  });
+  return queryClient;
+}
+
+/** Goes back to signing in if the session no longer holds. */
+async function checkSession(queryClient: QueryClient) {
+  try {
+    if (!(await data.checkSession())) forgetEverything(queryClient);
+  } catch (error) {
+    console.error(error);
+  }
+}
 
 /** Who is signed in: undefined until the phone's storage was read, null for nobody. */
 export function useAccount(): Account | null | undefined {
@@ -21,9 +49,7 @@ export function useAccount(): Account | null | undefined {
 export function useSessionCheck() {
   const queryClient = useQueryClient();
   useEffect(() => {
-    data.checkSession().then((account) => {
-      if (!account) forgetEverything(queryClient);
-    }, console.error);
+    checkSession(queryClient);
   }, [queryClient]);
 }
 
@@ -53,12 +79,10 @@ function useSignedInHandler() {
 }
 
 /** Drops all data in memory, so that the next person to sign in can't see any of it. */
-function forgetEverything(queryClient: ReturnType<typeof useQueryClient>) {
+function forgetEverything(queryClient: QueryClient) {
   queryClient.setQueryData(accountKey, null);
   queryClient.removeQueries({ predicate: ({ queryKey }) => queryKey[0] !== accountKey[0] });
 }
-
-type Credentials = { email: string; password: string };
 
 const UnconfirmedContext = createContext<{
   unconfirmed: Credentials | null;

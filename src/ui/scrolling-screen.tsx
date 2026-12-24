@@ -4,8 +4,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { colors } from './theme';
 
-/** A screen with a heading and a form that stays reachable above the keyboard. */
-export function FormScreen({
+/** A screen with a heading and content that stays reachable above the keyboard. */
+export function ScrollingScreen({
   title,
   intro,
   children,

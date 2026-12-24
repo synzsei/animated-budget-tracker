@@ -2,15 +2,14 @@ import { useMutation } from '@tanstack/react-query';
 import { Redirect, useRouter } from 'expo-router';
 import { useState } from 'react';
 
+import { codeLength } from '@/account-rules';
 import { useConfirmEmail, useUnconfirmed } from '@/account-state';
 import { data } from '@/data';
 import { Button } from '@/ui/button';
 import { explain } from '@/ui/explain';
-import { FormScreen } from '@/ui/form-screen';
+import { ScrollingScreen } from '@/ui/scrolling-screen';
 import { Message } from '@/ui/message';
 import { TextField } from '@/ui/text-field';
-
-const codeLength = 6;
 
 export default function ConfirmEmailScreen() {
   const router = useRouter();
@@ -36,7 +35,7 @@ export default function ConfirmEmailScreen() {
   const problem = confirm.error ?? requestCode.error;
 
   return (
-    <FormScreen
+    <ScrollingScreen
       title="Check your email"
       intro={`Enter the ${codeLength}-digit code we sent to ${email.trim()}. If none arrives, you may already have an account with this address.`}>
       <TextField
@@ -65,6 +64,6 @@ export default function ConfirmEmailScreen() {
         busy={requestCode.isPending}
       />
       <Button title="Sign in instead" look="link" onPress={() => router.dismissTo('/sign-in')} />
-    </FormScreen>
+    </ScrollingScreen>
   );
 }

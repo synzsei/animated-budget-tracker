@@ -5,7 +5,7 @@ import { useAccount, useSignOut } from '@/account-state';
 import { data, serverUrl } from '@/data';
 import { Button } from '@/ui/button';
 import { explain } from '@/ui/explain';
-import { FormScreen } from '@/ui/form-screen';
+import { ScrollingScreen } from '@/ui/scrolling-screen';
 import { Message } from '@/ui/message';
 import { colors } from '@/ui/theme';
 
@@ -15,7 +15,7 @@ export default function HomeScreen() {
   const signOut = useSignOut();
 
   return (
-    <FormScreen title="You're signed in" intro={account?.email ?? ''}>
+    <ScrollingScreen title="You're signed in" intro={account?.email ?? ''}>
       {greeting.isFetching ? (
         <ActivityIndicator accessibilityLabel="Loading" color={colors.ink} />
       ) : greeting.error ? (
@@ -29,7 +29,7 @@ export default function HomeScreen() {
       {signOut.error && <Message kind="problem">{explain(signOut.error)}</Message>}
       <Button title="Sign out" onPress={() => signOut.mutate()} busy={signOut.isPending} />
       <Text style={styles.source}>Server: {serverUrl || 'this development server'}</Text>
-    </FormScreen>
+    </ScrollingScreen>
   );
 }
 

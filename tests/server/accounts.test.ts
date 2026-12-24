@@ -1,4 +1,4 @@
-import { withClock } from '../support/clock';
+import { days, seconds, withClock } from '../support/clock';
 import { lastCodeTo as lastCode, otherThan, password } from '../support/phone';
 import { startTestServer, type TestServer } from '../support/test-server';
 
@@ -100,6 +100,28 @@ test('whoever signed up first with an address they do not own is locked out by i
   expect((await newCaller().signIn('dan@example.com', 'chosen by a stranger')).status).toBe(401);
 });
 
+test('a refused sign-up leaves an account that is waiting for its code alone', async () => {
+  const email = 'dee@example.com';
+  await newCaller().signUp(email);
+  const code = lastCodeTo(email);
+
+  expect((await newCaller().signUp(email, 'x')).status).toBe(400);
+
+  expect((await newCaller().confirm(email, code)).status).toBe(200);
+});
+
+test('a website cannot use the session of someone who visits it', async () => {
+  const cookie = (await signUpAndConfirm('deb@example.com')).headers.get('set-cookie') ?? '';
+
+  const fromWebsite = await newCaller().post(
+    '/sign-out',
+    {},
+    { cookie: cookie.split(';')[0], origin: 'https://elsewhere.example' },
+  );
+
+  expect(fromWebsite.status).toBe(403);
+});
+
 test('signing up does not reveal that an address already has an account', async () => {
   await signUpAndConfirm('eve@example.com');
   const emailsBefore = emailsTo('eve@example.com').length;
@@ -186,14 +208,13 @@ test('one caller can request 3 codes a minute', async () => {
 
 test('signing up, which also sends a code, is limited to 3 times a minute', async () => {
   const caller = newCaller();
-  await withClock(async (passDays) => {
-    const seconds = 1 / (24 * 60 * 60);
+  await withClock(async (letPass) => {
     for (let attempt = 0; attempt < 3; attempt++) {
       expect((await caller.signUp(`mia${attempt}@example.com`)).status).toBe(200);
-      passDays(12 * seconds);
+      letPass(12 * seconds);
     }
     expect((await caller.signUp('mia3@example.com')).status).toBe(429);
-    passDays(60 * seconds);
+    letPass(60 * seconds);
     expect((await caller.signUp('mia3@example.com')).status).toBe(200);
   });
 });
@@ -252,10 +273,10 @@ describe('a request for data', () => {
 
   test('is refused once the session has expired', async () => {
     const cookie = cookieFrom(await signUpAndConfirm('ray@example.com'));
-    await withClock(async (passDays) => {
-      passDays(89);
+    await withClock(async (letPass) => {
+      letPass(89 * days);
       expect((await requestData(cookie)).status).toBe(200);
-      passDays(2);
+      letPass(2 * days);
       expect((await requestData(cookie)).status).toBe(401);
     });
   });

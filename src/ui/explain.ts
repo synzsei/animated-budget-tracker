@@ -1,14 +1,10 @@
-import {
-  minPasswordLength,
-  RefusedError,
-  ServerUnreachableError,
-  type RefusalReason,
-} from '@/data';
+import { maxPasswordLength, minPasswordLength } from '@/account-rules';
+import { RefusedError, ServerUnreachableError, SignedOutError, type RefusalReason } from '@/data';
 
 const refusals: Record<RefusalReason, string> = {
   'invalid-email': "That doesn't look like an email address. Check it for typos.",
   'password-too-short': `Choose a password of at least ${minPasswordLength} characters.`,
-  'password-too-long': 'That password is too long. Use 128 characters or fewer.',
+  'password-too-long': `Choose a password of at most ${maxPasswordLength} characters.`,
   'wrong-password': "That email address and password don't match. Check both and try again.",
   'wrong-code': 'That code is wrong or has expired. Check it, or ask for a new one.',
   'email-not-confirmed': 'Confirm your email address first, with the code we sent you.',
@@ -21,5 +17,11 @@ export function explain(error: unknown): string {
   if (error instanceof ServerUnreachableError) {
     return "Sundown can't reach its server. Check your connection and try again.";
   }
+  if (error instanceof SignedOutError) return 'Your session has ended. Sign in again.';
   return 'Something went wrong on the server. Try again in a moment.';
+}
+
+/** Whether signing in failed only because the emailed code was never entered. */
+export function needsConfirmation(error: unknown): boolean {
+  return error instanceof RefusedError && error.reason === 'email-not-confirmed';
 }

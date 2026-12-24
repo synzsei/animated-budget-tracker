@@ -1,15 +1,17 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { QueryClientProvider } from '@tanstack/react-query';
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { useReducedMotion } from 'react-native-reanimated';
 
-import { UnconfirmedProvider, useAccount, useSessionCheck } from '@/account-state';
+import {
+  createQueryClient,
+  UnconfirmedProvider,
+  useAccount,
+  useSessionCheck,
+} from '@/account-state';
 import { colors } from '@/ui/theme';
+import { useReduceMotion } from '@/ui/use-reduce-motion';
 
-const queryClient = new QueryClient({
-  // Report a failure at once and let the person retry, instead of retrying silently for a while.
-  defaultOptions: { queries: { retry: false } },
-});
+const queryClient = createQueryClient();
 
 export default function RootLayout() {
   return (
@@ -24,7 +26,7 @@ export default function RootLayout() {
 
 function Screens() {
   const account = useAccount();
-  const reduceMotion = useReducedMotion();
+  const reduceMotion = useReduceMotion();
   useSessionCheck();
   // Reading the phone's storage takes a moment, too short to show anything for.
   if (account === undefined) return null;

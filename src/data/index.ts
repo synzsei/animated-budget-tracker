@@ -2,8 +2,8 @@ import * as SecureStore from 'expo-secure-store';
 
 import { createDataLayer } from './data-layer';
 
-export { minPasswordLength, type Account } from './accounts';
-export { RefusedError, ServerUnreachableError, type RefusalReason } from './errors';
+export type { Account, Credentials } from './accounts';
+export { RefusedError, ServerUnreachableError, SignedOutError, type RefusalReason } from './errors';
 
 /** Empty means the development server that is serving the app. */
 export const serverUrl = process.env.EXPO_PUBLIC_SERVER_URL ?? '';

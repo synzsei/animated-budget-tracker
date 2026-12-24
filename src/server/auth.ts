@@ -5,6 +5,8 @@ import { APIError, createAuthMiddleware } from 'better-auth/api';
 import { emailOTP } from 'better-auth/plugins/email-otp';
 import { runTask } from 'expo-server';
 
+import { codeLength, maxPasswordLength, minPasswordLength } from '@/account-rules';
+
 import { getDatabase } from './database';
 import { getEmailSender } from './email';
 import { rateLimits, sessions, signInMethods, users, verifications } from './schema';
@@ -21,11 +23,14 @@ export function getAuth() {
 }
 
 function createAuth() {
+  const secret = process.env.BETTER_AUTH_SECRET;
+  if (!secret) throw new Error('BETTER_AUTH_SECRET is not set');
+
   return betterAuth({
     // The deployed server's requests carry the address of one deployment, not the public one, so
     // the public one has to be configured. A development server can go by the request.
     baseURL: process.env.BETTER_AUTH_URL,
-    secret: process.env.BETTER_AUTH_SECRET,
+    secret,
     trustedOrigins: ['sundown://'],
     database: drizzleAdapter(getDatabase(), {
       provider: 'pg',
@@ -39,7 +44,12 @@ function createAuth() {
     }),
     // Opening the app at least this often keeps someone signed in.
     session: { expiresIn: 90 * day, updateAge: day },
-    emailAndPassword: { enabled: true, requireEmailVerification: true },
+    emailAndPassword: {
+      enabled: true,
+      requireEmailVerification: true,
+      minPasswordLength,
+      maxPasswordLength,
+    },
     emailVerification: { autoSignInAfterVerification: true },
     hooks: {
       before: createAuthMiddleware(async (ctx) => {
@@ -66,6 +76,8 @@ function createAuth() {
       '/email-otp/change-email',
     ],
     advanced: {
+      // The default, except that Better Auth would skip the check in tests.
+      disableOriginCheck: false,
       // Set by Expo Hosting, so a caller can't choose it.
       ipAddress: { ipAddressHeaders: ['x-real-ip'] },
       // Emails are sent after the response, so its timing doesn't tell whether one was sent.
@@ -74,13 +86,13 @@ function createAuth() {
     plugins: [
       expo(),
       emailOTP({
-        otpLength: 6,
+        otpLength: codeLength,
         expiresIn: codeLifetimeMinutes * 60,
         storeOTP: 'encrypted',
         sendVerificationOnSignUp: true,
         async sendVerificationOTP({ email, otp }, ctx) {
-          const account = await ctx?.context.internalAdapter.findUserByEmail(email);
-          if (!account || account.user.emailVerified) return;
+          const found = await ctx?.context.internalAdapter.findUserByEmail(email);
+          if (!found || found.user.emailVerified) return;
           await getEmailSender().send({
             to: email,
             subject: `${otp} is your Sundown code`,
@@ -99,9 +111,13 @@ type HookContext = Parameters<Parameters<typeof createAuthMiddleware>[0]>[0];
  * type an address, who may not own it, would have chosen its password.
  */
 async function forgetUnconfirmedAccount(ctx: HookContext) {
-  const account = await findAccount(ctx);
-  if (account && !account.user.emailVerified) {
-    await ctx.context.internalAdapter.deleteUser(account.user.id);
+  // Better Auth is about to refuse any other password, and then nothing may have changed.
+  const length = typeof ctx.body?.password === 'string' ? ctx.body.password.length : 0;
+  if (length < minPasswordLength || length > maxPasswordLength) return;
+
+  const found = await findUserWithSignInMethods(ctx);
+  if (found && !found.user.emailVerified) {
+    await ctx.context.internalAdapter.deleteUser(found.user.id);
   }
 }
 
@@ -111,8 +127,8 @@ async function forgetUnconfirmedAccount(ctx: HookContext) {
  */
 async function requirePassword(ctx: HookContext) {
   const password = typeof ctx.body?.password === 'string' ? ctx.body.password : '';
-  const account = await findAccount(ctx);
-  const hash = account?.accounts.find(({ providerId }) => providerId === 'credential')?.password;
+  const found = await findUserWithSignInMethods(ctx);
+  const hash = found?.accounts.find(({ providerId }) => providerId === 'credential')?.password;
   // Hashing takes a while, so an address without an account must cost the same time.
   const matches = hash
     ? await ctx.context.password.verify({ hash, password })
@@ -120,7 +136,7 @@ async function requirePassword(ctx: HookContext) {
   if (!matches) throw new APIError('BAD_REQUEST', { code: 'INVALID_OTP', message: 'Invalid OTP' });
 }
 
-async function findAccount(ctx: HookContext) {
+async function findUserWithSignInMethods(ctx: HookContext) {
   const email = ctx.body?.email;
   if (typeof email !== 'string') return null;
   return ctx.context.internalAdapter.findUserByEmail(email.toLowerCase(), {

@@ -1,6 +1,8 @@
 import { expoClient } from '@better-auth/expo/client';
 import { createAuthClient } from 'better-auth/client';
 
+import { minPasswordLength } from '@/account-rules';
+
 import { RefusedError, ServerFailedError, type RefusalReason } from './errors';
 import type { ServerConnection } from './server-connection';
 
@@ -15,7 +17,7 @@ export type SecureStorage = {
 
 export type Account = { email: string };
 
-export const minPasswordLength = 8;
+export type Credentials = { email: string; password: string };
 
 const scheme = 'sundown';
 const storagePrefix = 'sundown';
@@ -75,6 +77,31 @@ export function createAccounts({
     await secureStorage.deleteItemAsync(cookieKey);
   }
 
+  let runningCheck: { abort: AbortController; done: Promise<unknown> } | undefined;
+
+  /** A late answer about the old session must not change what is stored for the next one. */
+  async function abandonSessionCheck() {
+    runningCheck?.abort.abort();
+    await runningCheck?.done;
+  }
+
+  async function askWhetherSessionHolds(abort: AbortController): Promise<Account | null> {
+    const account = await loadAccount();
+    if (!account) return null;
+    const { data, error } = await server
+      .reach((signal) => auth.$fetch<object | null>('/get-session', { signal }), abort)
+      .catch((cause: Error) => ({ data: null, error: cause }));
+    if (error || data) return account;
+    await forgetAccount();
+    return null;
+  }
+
+  async function signIn({ email, password }: Credentials) {
+    await abandonSessionCheck();
+    const answer = await post('/sign-in/email', { email: email.trim(), password });
+    await keepAccount(answer?.user);
+  }
+
   /** What a request needs to be answered as the signed-in user. */
   async function sessionHeaders(): Promise<Record<string, string>> {
     return { cookie: await auth.getCookie() };
@@ -90,46 +117,40 @@ export function createAccounts({
      * Like `loadAccount`, but asks the server whether the session still holds, and extends it.
      * Without an answer from the server nobody is signed out.
      */
-    async checkSession(): Promise<Account | null> {
-      const account = await loadAccount();
-      if (!account) return null;
-      const { data, error } = await server
-        .reach((signal) => auth.$fetch<object | null>('/get-session', { signal }))
-        .catch((cause: Error) => ({ data: null, error: cause }));
-      if (error || data) return account;
-      await forgetAccount();
-      return null;
+    checkSession(): Promise<Account | null> {
+      const abort = new AbortController();
+      const done = askWhetherSessionHolds(abort);
+      runningCheck = { abort, done };
+      return done;
     },
 
     /** Creates an account that can't be used yet, and has a code sent to the address. */
-    async signUp({ email, password }: { email: string; password: string }) {
+    async signUp({ email, password }: Credentials) {
       // The server refuses these as well, but only a few sign-ups a minute are allowed.
       if (password.length < minPasswordLength) throw new RefusedError('password-too-short');
       await post('/sign-up/email', { name: '', email: email.trim(), password });
     },
 
     /** Enters the code that was sent to the address, which also signs in. */
-    async confirmEmail({
-      email,
-      password,
-      code,
-    }: {
-      email: string;
-      password: string;
-      code: string;
-    }) {
-      const answer = await post('/email-otp/verify-email', {
-        email: email.trim(),
-        password,
-        otp: code.trim(),
-      });
-      await keepAccount(answer?.user);
+    async confirmEmail({ email, password, code }: Credentials & { code: string }) {
+      await abandonSessionCheck();
+      try {
+        const answer = await post('/email-otp/verify-email', {
+          email: email.trim(),
+          password,
+          otp: code.trim(),
+        });
+        await keepAccount(answer?.user);
+      } catch (error) {
+        if (!(error instanceof RefusedError) || error.reason !== 'wrong-code') throw error;
+        // The code may have worked before, with the answer lost on the way. Then signing in works.
+        await signIn({ email, password }).catch(() => {
+          throw error;
+        });
+      }
     },
 
-    async signIn({ email, password }: { email: string; password: string }) {
-      const answer = await post('/sign-in/email', { email: email.trim(), password });
-      await keepAccount(answer?.user);
-    },
+    signIn,
 
     /** Has another code sent. It says nothing when the address has no account waiting for one. */
     async requestNewCode(email: string) {
@@ -144,6 +165,7 @@ export function createAccounts({
      * can't be ended without one, and once the token is gone the phone couldn't end it later.
      */
     async signOut() {
+      await abandonSessionCheck();
       // The Expo plugin removes the token before it sends the request, so this goes around it.
       await server.request('/api/auth/sign-out', {
         method: 'POST',

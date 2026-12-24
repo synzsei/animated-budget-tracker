@@ -1,6 +1,6 @@
-import { ServerUnreachableError } from '@/data/errors';
+import { ServerUnreachableError, SignedOutError } from '@/data/errors';
 
-import { withClock } from '../support/clock';
+import { days, minutes, withClock } from '../support/clock';
 import { createPhone, lastCodeTo, otherThan, password, signUpOn } from '../support/phone';
 import { startTestServer, type TestServer } from '../support/test-server';
 
@@ -68,9 +68,9 @@ describe('after closing and reopening the app', () => {
   test('someone who opens it now and then stays signed in for good', async () => {
     const phone = createPhone(server);
     await signUpOn(phone, server, 'eve@example.com');
-    await withClock(async (passDays) => {
+    await withClock(async (letPass) => {
       for (let visit = 0; visit < 3; visit++) {
-        passDays(60);
+        letPass(60 * days);
         const reopened = phone.openApp();
         expect(await reopened.checkSession()).toEqual({ email: 'eve@example.com' });
         expect(await reopened.loadGreeting()).toBe('Hello from the Sundown database');
@@ -81,13 +81,110 @@ describe('after closing and reopening the app', () => {
   test('someone away for more than 90 days has to sign in again', async () => {
     const phone = createPhone(server);
     await signUpOn(phone, server, 'fay@example.com');
-    await withClock(async (passDays) => {
-      passDays(91);
+    await withClock(async (letPass) => {
+      letPass(91 * days);
       const reopened = phone.openApp();
       expect(await reopened.checkSession()).toBeNull();
       expect(await reopened.loadAccount()).toBeNull();
     });
   });
+});
+
+describe('a session check that is answered late', () => {
+  /** Opens the app with a connection that holds back the answer to its session check. */
+  function openWithSlowCheck(phone: ReturnType<typeof createPhone>, ip: string) {
+    let release = () => {};
+    let answer = () => {};
+    const answered = new Promise<void>((resolve) => (answer = resolve));
+    const released = new Promise<void>((resolve) => (release = resolve));
+    const data = phone.openApp({
+      fetch: async (url, init) => {
+        const response = await server.fetch(url, init, ip);
+        if (url.endsWith('/get-session')) {
+          answer();
+          // As with any real request, giving up on it ends the wait.
+          await Promise.race([
+            released,
+            new Promise((_, reject) =>
+              init?.signal?.addEventListener('abort', () => reject(new Error('Aborted'))),
+            ),
+          ]);
+        }
+        return response;
+      },
+    });
+    return { data, answered, release };
+  }
+
+  test('does not undo signing in again', async () => {
+    const phone = createPhone(server);
+    const elsewhere = createPhone(server);
+    const email = 'gil@example.com';
+    await signUpOn(phone, server, email);
+    // The same session, ended from somewhere else.
+    for (const [key, value] of phone.stored) elsewhere.stored.set(key, value);
+    await elsewhere.openApp().signOut();
+
+    const { data, answered, release } = openWithSlowCheck(phone, '192.0.2.201');
+    const check = data.checkSession();
+    await answered;
+    await data.signOut();
+    await data.signIn({ email, password });
+    release();
+    await check;
+
+    expect(await data.loadAccount()).toEqual({ email });
+    expect(await data.loadGreeting()).toBe('Hello from the Sundown database');
+  });
+
+  test('does not bring anything back after signing out', async () => {
+    const phone = createPhone(server);
+    await signUpOn(phone, server, 'gia@example.com');
+    await withClock(async (letPass) => {
+      letPass(2 * days);
+      const { data, answered, release } = openWithSlowCheck(phone, '192.0.2.202');
+      const check = data.checkSession();
+      await answered;
+      await data.signOut();
+      release();
+      await check;
+    });
+
+    expect([...phone.stored]).toEqual([]);
+  });
+});
+
+test('a request with an ended session says so, and the next check signs the phone out', async () => {
+  const phone = createPhone(server);
+  const data = await signUpOn(phone, server, 'gem@example.com');
+  const elsewhere = createPhone(server);
+  for (const [key, value] of phone.stored) elsewhere.stored.set(key, value);
+  await elsewhere.openApp().signOut();
+
+  await expect(data.loadGreeting()).rejects.toThrow(SignedOutError);
+  expect(await data.checkSession()).toBeNull();
+  expect([...phone.stored]).toEqual([]);
+});
+
+test('entering a code again signs in when the answer to the first time got lost', async () => {
+  const phone = createPhone(server);
+  const email = 'geo@example.com';
+  await phone.openApp().signUp({ email, password });
+  const code = lastCodeTo(server, email);
+  const unlucky = phone.openApp({
+    fetch: async (url, init) => {
+      await server.fetch(url, init, '192.0.2.203');
+      throw new TypeError('Network request failed');
+    },
+  });
+  await expect(unlucky.confirmEmail({ email, password, code })).rejects.toThrow(
+    ServerUnreachableError,
+  );
+
+  const data = phone.openApp();
+  await data.confirmEmail({ email, password, code });
+
+  expect(await data.loadAccount()).toEqual({ email });
 });
 
 describe('signing out', () => {
@@ -163,8 +260,8 @@ describe('the user is told why', () => {
     const email = 'lee@example.com';
     await data.signUp({ email, password });
     const expired = lastCodeTo(server, email);
-    await withClock(async (passDays) => {
-      passDays(11 / (24 * 60));
+    await withClock(async (letPass) => {
+      letPass(11 * minutes);
       await expect(data.confirmEmail({ email, password, code: expired })).rejects.toEqual(
         refusedBecause('wrong-code'),
       );
