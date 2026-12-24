@@ -19,6 +19,7 @@ export function createPhone(server: TestServer) {
 
   return {
     stored,
+    secureStorage,
     /** Starts the app. Doing it again is closing and reopening it: only the storage survives. */
     openApp: (changes: Partial<Parameters<typeof createDataLayer>[0]> = {}) =>
       createDataLayer({

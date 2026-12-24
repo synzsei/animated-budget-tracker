@@ -90,6 +90,27 @@ describe('after closing and reopening the app', () => {
   });
 });
 
+test('signing in works after the stored session could not be read', async () => {
+  await signUpOn(createPhone(server), server, 'fox@example.com');
+  const phone = createPhone(server);
+  let readable = false;
+  const data = phone.openApp({
+    secureStorage: {
+      ...phone.secureStorage,
+      getItemAsync: async (key) => {
+        if (!readable) throw new Error('Could not decrypt the value');
+        return phone.secureStorage.getItemAsync(key);
+      },
+    },
+  });
+  await expect(data.checkSession()).rejects.toThrow('Could not decrypt');
+  readable = true;
+
+  await data.signIn({ email: 'fox@example.com', password });
+
+  expect(await data.loadAccount()).toEqual({ email: 'fox@example.com' });
+});
+
 describe('a session check that is answered late', () => {
   /** Opens the app with a connection that holds back the answer to its session check. */
   function openWithSlowCheck(phone: ReturnType<typeof createPhone>, ip: string) {

@@ -82,7 +82,8 @@ export function createAccounts({
   /** A late answer about the old session must not change what is stored for the next one. */
   async function abandonSessionCheck() {
     runningCheck?.abort.abort();
-    await runningCheck?.done;
+    // Whoever started the check hears about its failure.
+    await runningCheck?.done.catch(() => {});
   }
 
   async function askWhetherSessionHolds(abort: AbortController): Promise<Account | null> {
