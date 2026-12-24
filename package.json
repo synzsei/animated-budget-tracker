@@ -11,7 +11,7 @@
     "typecheck": "tsc --noEmit",
     "lint": "expo lint",
     "db:generate": "drizzle-kit generate",
-    "db:migrate": "node --env-file-if-exists=.env.local node_modules/drizzle-kit/bin.cjs migrate",
+    "db:migrate": "node --env-file-if-exists=.env.local scripts/migrate.mjs",
     "deploy": "expo export --platform web --no-ssg && npx eas-cli@latest deploy --prod --environment production"
   },
   "dependencies": {

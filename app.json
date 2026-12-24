@@ -5,6 +5,7 @@
     "version": "1.0.0",
     "orientation": "portrait",
     "scheme": "sundown",
+    "owner": "deyvtech",
     "userInterfaceStyle": "light",
     "web": {
       "output": "server"
@@ -13,6 +14,11 @@
     "experiments": {
       "typedRoutes": true,
       "reactCompiler": true
+    },
+    "extra": {
+      "eas": {
+        "projectId": "79e77ff0-719d-44e9-b5f8-fbb55da2b752"
+      }
     }
   }
 }

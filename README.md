@@ -28,7 +28,7 @@ cp .env.example .env.local
 
 Fill in `.env.local`:
 
-- To use the **deployed server**, set `EXPO_PUBLIC_SERVER_URL` to its address. You don't need `DATABASE_URL`.
+- To use the **deployed server**, set `EXPO_PUBLIC_SERVER_URL` to `https://sundown.expo.app`. You don't need `DATABASE_URL`.
 - To use a **development server** on your computer, set `DATABASE_URL` to a Neon connection string and leave `EXPO_PUBLIC_SERVER_URL` empty.
 
 ```bash
@@ -71,14 +71,13 @@ Migrations that already ran are skipped, so running it twice is safe.
 
 ## Deploy the server
 
-The server runs on Expo Hosting. Set it up once:
+The server runs on Expo Hosting at `https://sundown.expo.app` and reads the Neon project `sundown`, in Singapore. The app is linked to the Expo project `@deyvtech/sundown`, whose production environment already holds `DATABASE_URL`.
 
-1. Sign in with `npx eas-cli@latest login`, then link the project with `npx eas-cli@latest init`. Commit the project ID it adds to `app.json`.
-2. Store the Neon connection string for the deployed server. The command asks for the value, so it stays out of your shell history. Use `sensitive`, because Expo Hosting can't read variables marked `secret`.
+Sign in once with an Expo account that can use that project:
 
-   ```bash
-   npx eas-cli@latest env:set production --name DATABASE_URL --visibility sensitive
-   ```
+```bash
+npx eas-cli@latest login
+```
 
 For each deployment, set `DATABASE_URL` in `.env.local` to the deployed server's database and apply the migrations with `npm run db:migrate`. Then:
 
@@ -86,7 +85,13 @@ For each deployment, set `DATABASE_URL` in `.env.local` to the deployed server's
 npm run deploy
 ```
 
-It prints the server's address. The first time, put that address in `EXPO_PUBLIC_SERVER_URL`.
+If the connection string changes, store the new one and deploy again. The command asks for the value, so it stays out of your shell history. Use `sensitive`, because Expo Hosting can't read variables marked `secret`.
+
+```bash
+npx eas-cli@latest env:set production --name DATABASE_URL --visibility sensitive
+```
+
+In a Claude Code cloud session, set `NODE_USE_ENV_PROXY=1` when migrating, and set `EXPO_TOKEN` to any placeholder when deploying, because the session's proxy adds the real token.
 
 ## Secrets
 
