@@ -37,6 +37,12 @@ npm start
 
 Then scan the QR code, or press `a` for Android or `i` for the iPhone simulator. The bottom of the screen names the server in use. Restart `npm start` after changing `.env.local`.
 
+To try the app without a phone or a Mac, build standalone apps on Expo. They talk to the deployed server and can be opened on [Expo's cloud simulators](https://docs.expo.dev/eas/simulators/introduction/). Builds count towards the Expo plan's monthly limit.
+
+```bash
+npx eas-cli@latest build --profile simulator --platform all
+```
+
 ## Check the code
 
 ```bash
