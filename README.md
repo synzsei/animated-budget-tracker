@@ -16,7 +16,7 @@ The phone app and its server live in this one Expo project:
 
 ## Run the app
 
-You need Node 22.9 or later, and Expo Go for SDK 58 on an Android phone, an Android emulator or the iPhone simulator (which needs a Mac).
+You need Node 22.13 or later (Node 24 needs 24.3), and Expo Go for SDK 58 on an Android phone, an Android emulator or the iPhone simulator (which needs a Mac).
 
 ```bash
 npm install
@@ -80,7 +80,7 @@ The server runs on Expo Hosting. Set it up once:
    npx eas-cli@latest env:set production --name DATABASE_URL --visibility sensitive
    ```
 
-For each deployment, apply the migrations with `npm run db:migrate`, then:
+For each deployment, set `DATABASE_URL` in `.env.local` to the deployed server's database and apply the migrations with `npm run db:migrate`. Then:
 
 ```bash
 npm run deploy

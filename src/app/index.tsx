@@ -4,12 +4,7 @@ import { ActivityIndicator, Button, StyleSheet, Text, View } from 'react-native'
 import { data, serverUrl, ServerUnreachableError } from '@/data';
 
 export default function HomeScreen() {
-  const greeting = useQuery({
-    queryKey: ['greeting'],
-    queryFn: () => data.loadGreeting(),
-    // The data layer already waits 10 seconds, so ask the person instead of retrying silently.
-    retry: false,
-  });
+  const greeting = useQuery({ queryKey: ['greeting'], queryFn: () => data.loadGreeting() });
 
   return (
     <View style={styles.screen}>

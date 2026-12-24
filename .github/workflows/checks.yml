@@ -19,8 +19,5 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run lint
-        if: ${{ !cancelled() }}
       - run: npm run typecheck
-        if: ${{ !cancelled() }}
       - run: npm test
-        if: ${{ !cancelled() }}

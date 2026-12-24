@@ -5,7 +5,7 @@ import path from 'node:path';
 
 import { replaceDatabase } from '@/server/database';
 
-import { createRouteTable } from './route-table';
+import { createHostingHandler } from './expo-hosting';
 
 const migrationsFolder = path.join(__dirname, '../../drizzle');
 
@@ -19,7 +19,7 @@ export async function startTestServer() {
   await migrate(database, { migrationsFolder });
   replaceDatabase(database);
 
-  const handle = createRouteTable();
+  const handle = createHostingHandler();
   let network: 'online' | 'offline' | 'silent' = 'online';
 
   return {

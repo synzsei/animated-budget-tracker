@@ -1,4 +1,4 @@
-/** The phone got no answer: no connection, or the server took too long. */
+/** The phone got no answer from the server: no connection, or it took too long. */
 export class ServerUnreachableError extends Error {
   name = 'ServerUnreachableError';
 }

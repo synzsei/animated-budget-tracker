@@ -32,9 +32,14 @@ test('a server that never answers counts as unreachable after 10 seconds', async
     const data = createDataLayer({ serverUrl: server.url, fetch: server.fetch });
     server.stopAnswering();
 
-    const outcome = expect(data.loadGreeting()).rejects.toThrow(ServerUnreachableError);
-    await jest.advanceTimersByTimeAsync(10_000);
-    await outcome;
+    const settled = jest.fn();
+    const outcome = data.loadGreeting().catch((error) => error);
+    outcome.then(settled);
+
+    await jest.advanceTimersByTimeAsync(9_999);
+    expect(settled).not.toHaveBeenCalled();
+    await jest.advanceTimersByTimeAsync(1);
+    expect(await outcome).toBeInstanceOf(ServerUnreachableError);
   } finally {
     jest.useRealTimers();
   }
@@ -53,4 +58,19 @@ test('a server that answers with a failure is told apart from an unreachable one
   const data = createDataLayer({ serverUrl: `${server.url}/wrong`, fetch: server.fetch });
 
   await expect(data.loadGreeting()).rejects.toThrow(ServerFailedError);
+});
+
+test('a Wi-Fi sign-in page answering in place of the server counts as unreachable', async () => {
+  const data = createDataLayer({
+    serverUrl: server.url,
+    fetch: async () => new Response('<html>Sign in to Wi-Fi</html>'),
+  });
+
+  await expect(data.loadGreeting()).rejects.toThrow(ServerUnreachableError);
+});
+
+test('a server address with a trailing slash works', async () => {
+  const data = createDataLayer({ serverUrl: `${server.url}/`, fetch: server.fetch });
+
+  expect(await data.loadGreeting()).toBe('Hello from the Sundown database');
 });
