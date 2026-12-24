@@ -7,6 +7,12 @@
     "scheme": "sundown",
     "owner": "deyvtech",
     "userInterfaceStyle": "light",
+    "android": {
+      "package": "com.deyvtech.sundown"
+    },
+    "ios": {
+      "bundleIdentifier": "com.deyvtech.sundown"
+    },
     "web": {
       "output": "server"
     },
