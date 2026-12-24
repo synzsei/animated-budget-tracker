@@ -4,23 +4,25 @@ import type { TestServer } from './test-server';
 
 /** A phone on its own network, with secure storage that outlives the app. */
 export function createTestPhone(server: TestServer) {
-  const secureStorage = new Map<string, string>();
+  const stored = new Map<string, string>();
   const fetch = server.joinNetwork();
+  const readAsync = async (key: string) => stored.get(key) ?? null;
 
   return {
+    fetch,
     /** Starts the app. Whatever an earlier run left in secure storage is still there. */
-    openApp: ({ serverUrl = server.url, answer = fetch } = {}) =>
+    openApp: ({ serverUrl = server.url, answer = fetch, getItemAsync = readAsync } = {}) =>
       createDataLayer({
         serverUrl,
         fetch: answer,
         secureStorage: {
-          getItem: (key) => secureStorage.get(key) ?? null,
-          setItem: (key, value) => void secureStorage.set(key, value),
-          getItemAsync: async (key) => secureStorage.get(key) ?? null,
-          setItemAsync: async (key, value) => void secureStorage.set(key, value),
+          getItem: (key) => stored.get(key) ?? null,
+          setItem: (key, value) => void stored.set(key, value),
+          getItemAsync,
+          setItemAsync: async (key, value) => void stored.set(key, value),
         },
       }),
-    everythingStored: () => [...secureStorage.values()].join('\n'),
+    everythingStored: () => [...stored.values()].join('\n'),
   };
 }
 

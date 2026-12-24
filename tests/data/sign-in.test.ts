@@ -87,16 +87,19 @@ test('a code stops working after 10 minutes, and a new one can be requested', as
   expect(await data.isSignedIn()).toBe(true);
 });
 
-test('requesting codes over and over is refused after the third', async () => {
+test('an address gets at most five codes an hour, whichever phone asks', async () => {
   const email = 'katherine@example.com';
-  const data = createTestPhone(server).openApp();
-  await data.signUp({ email, password });
+  await createTestPhone(server).openApp().signUp({ email, password });
+  for (let sent = 1; sent < 5; sent++) await createTestPhone(server).openApp().requestCode(email);
 
-  await data.requestCode(email);
-  await data.requestCode(email);
-  await data.requestCode(email);
-  await expect(data.requestCode(email)).rejects.toThrow(TooManyTriesError);
-  expect(server.emailsTo(email)).toHaveLength(4);
+  await expect(createTestPhone(server).openApp().requestCode(email)).rejects.toThrow(
+    TooManyTriesError,
+  );
+  expect(server.emailsTo(email)).toHaveLength(5);
+
+  moveClockForward({ minutes: 60, seconds: 1 });
+  await createTestPhone(server).openApp().requestCode(email);
+  expect(server.emailsTo(email)).toHaveLength(6);
 });
 
 test('a wrong password and an unknown address are refused in the same way', async () => {
@@ -193,7 +196,9 @@ test('using the app keeps the session alive past its first 60 days', async () =>
   const phone = await createSignedInPhone(server, 'barbara@example.com');
 
   moveClockForward({ days: 40 });
-  await phone.openApp().renewSession();
+  const app = phone.openApp();
+  await Promise.all([app.loadGreeting(), app.loadGreeting()]);
+  await app.renewSession();
   moveClockForward({ days: 40 });
 
   const data = phone.openApp();
@@ -212,4 +217,60 @@ test('someone who confirms an address again gets in with its own password', asyn
   await data.confirmEmail({ email, password, code: server.codeSentTo(email) });
 
   expect(await data.isSignedIn()).toBe(true);
+});
+
+test('signing out while the session is being renewed leaves nothing behind', async () => {
+  const phone = await createSignedInPhone(server, 'late@example.com');
+  moveClockForward({ days: 2 });
+  let answerNow = () => {};
+  const data = phone.openApp({
+    answer: async (url, init) => {
+      const response = await phone.fetch(url, init);
+      if (url.includes('get-session')) {
+        await new Promise<void>((resolve, reject) => {
+          answerNow = resolve;
+          init?.signal?.addEventListener('abort', () => reject(new Error('Aborted')));
+        });
+      }
+      return response;
+    },
+  });
+
+  const renewal = data.renewSession().catch(() => {});
+  await new Promise((resolve) => setTimeout(resolve, 200));
+  await data.signOut();
+  answerNow();
+  await renewal;
+
+  expect(await phone.openApp().isSignedIn()).toBe(false);
+  expect(phone.everythingStored()).not.toMatch(/late|token/);
+});
+
+test('confirming again after the answer got lost signs the user in', async () => {
+  const email = 'tunnel@example.com';
+  const phone = createTestPhone(server);
+  await phone.openApp().signUp({ email, password });
+  const code = server.codeSentTo(email);
+  const inTunnel = phone.openApp({
+    answer: async (url, init) => {
+      await phone.fetch(url, init);
+      throw new TypeError('Network request failed');
+    },
+  });
+  await expect(inTunnel.confirmEmail({ email, password, code })).rejects.toThrow(
+    ServerUnreachableError,
+  );
+
+  const data = phone.openApp();
+  await data.confirmEmail({ email, password, code });
+
+  expect(await data.isSignedIn()).toBe(true);
+});
+
+test('a phone whose secure storage cannot be read counts as signed out', async () => {
+  const data = createTestPhone(server).openApp({
+    getItemAsync: () => Promise.reject(new Error('Could not decrypt the value')),
+  });
+
+  expect(await data.isSignedIn()).toBe(false);
 });

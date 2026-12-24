@@ -26,6 +26,11 @@ async function answerOf(response: Response) {
   return { status: response.status, body: await response.json() };
 }
 
+const askForCode = (email: string) =>
+  post('/email-otp/send-verification-otp', { email, type: 'email-verification' });
+
+const cookieFrom = (response: Response) => response.headers.get('set-cookie')!.split(';')[0];
+
 async function createAccount(email: string) {
   await post('/sign-up/email', { email, password, name: '' });
   const response = await post('/confirm-email', {
@@ -64,11 +69,8 @@ describe('nobody can find out whether an address has an account', () => {
   });
 
   test('by asking for a code', async () => {
-    const ask = (email: string) =>
-      post('/email-otp/send-verification-otp', { email, type: 'email-verification' });
-
-    expect(await answerOf(await ask('unknown@example.com'))).toEqual(
-      await answerOf(await ask('known@example.com')),
+    expect(await answerOf(await askForCode('unknown@example.com'))).toEqual(
+      await answerOf(await askForCode('known@example.com')),
     );
     expect(server.emailsTo('unknown@example.com')).toHaveLength(0);
   });
@@ -79,18 +81,12 @@ describe('nobody can find out whether an address has an account', () => {
     const refused = await guess('unknown@example.com');
     expect(refused.status).toBe(400);
 
-    await post('/email-otp/send-verification-otp', {
-      email: 'known@example.com',
-      type: 'email-verification',
-    });
+    await askForCode('known@example.com');
     for (let tries = 0; tries < 5; tries++) {
       expect(await guess('known@example.com')).toEqual(refused);
     }
 
-    await post('/email-otp/send-verification-otp', {
-      email: 'known@example.com',
-      type: 'email-verification',
-    });
+    await askForCode('known@example.com');
     moveClockForward({ minutes: 11 });
     expect(await guess('known@example.com')).toEqual(refused);
   });
@@ -109,6 +105,16 @@ test('three wrong guesses use up a code', async () => {
   expect(response.status).toBe(400);
 });
 
+test('codes for one address can be guessed at 15 times an hour, from anywhere', async () => {
+  const guess = async (email: string) =>
+    (await post('/confirm-email', { email, password, code: 'wrong' })).status;
+
+  for (let tries = 0; tries < 15; tries++) expect(await guess('target@example.com')).toBe(400);
+  expect(await guess('target@example.com')).toBe(429);
+  expect(await guess('TARGET@example.com')).toBe(429);
+  expect(await guess('someone-else@example.com')).toBe(400);
+});
+
 test('whoever confirms the address decides the password, not whoever signed up first', async () => {
   const email = 'victim@example.com';
   await post('/sign-up/email', { email, password: 'chosen by a stranger', name: '' });
@@ -125,7 +131,7 @@ test('whoever confirms the address decides the password, not whoever signed up f
 test('a code for an address that is already confirmed does not change its password', async () => {
   const email = 'settled@example.com';
   await createAccount(email);
-  await post('/email-otp/send-verification-otp', { email, type: 'email-verification' });
+  await askForCode(email);
   await post('/confirm-email', {
     email,
     password: 'a different password',
@@ -157,13 +163,13 @@ test('an emailed code alone never signs anyone in', async () => {
   expect(signIn.status).toBe(404);
 });
 
-test('guessing passwords is refused after the fifth try from one network', async () => {
+test('guessing passwords is refused after the tenth try from one network', async () => {
   const fetch = server.joinNetwork();
   const guess = async () =>
     (await post('/sign-in/email', { email: 'known@example.com', password: 'a guess' }, fetch))
       .status;
 
-  for (let tries = 0; tries < 5; tries++) expect(await guess()).toBe(401);
+  for (let tries = 0; tries < 10; tries++) expect(await guess()).toBe(401);
   expect(await guess()).toBe(429);
 
   moveClockForward({ minutes: 1, seconds: 1 });
@@ -174,7 +180,7 @@ test('a session ends on the server when its user signs out', async () => {
   const email = 'leaving@example.com';
   await createAccount(email);
   const signIn = await post('/sign-in/email', { email, password });
-  const cookie = signIn.headers.get('set-cookie')!.split(';')[0];
+  const cookie = cookieFrom(signIn);
   const load = () => server.fetch(`${server.url}/api/greeting`, { headers: { cookie } });
   expect((await load()).status).toBe(200);
 
@@ -191,7 +197,7 @@ test('a website cannot use the session of someone who visits it', async () => {
   const email = 'visitor@example.com';
   await createAccount(email);
   const signIn = await post('/sign-in/email', { email, password });
-  const cookie = signIn.headers.get('set-cookie')!.split(';')[0];
+  const cookie = cookieFrom(signIn);
 
   const response = await server.fetch(`${server.url}/api/auth/sign-out`, {
     method: 'POST',

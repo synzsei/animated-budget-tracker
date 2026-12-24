@@ -20,6 +20,6 @@ export function messageFor(error: Error): string {
     return 'That email and password don’t match. Check both and try again.';
   if (error instanceof WrongCodeError)
     return 'That code is wrong or has expired. Check the newest email, or send a new code.';
-  if (error instanceof TooManyTriesError) return 'Too many tries. Wait a minute, then try again.';
+  if (error instanceof TooManyTriesError) return 'Too many tries. Wait a while, then try again.';
   return 'Something went wrong on the server. Try again in a moment.';
 }

@@ -10,12 +10,12 @@ export function useSignedIn(): boolean | undefined {
     .data;
 }
 
-/** Call these after signing in or out, to move to the screens that go with it. */
+/** Moves to the screens for a signed-in or signed-out user. Call it after signing in or out. */
 export function useSessionChange() {
   const queries = useQueryClient();
   return {
-    signedIn: () => queries.setQueryData(signedInKey, true),
-    signedOut: () => {
+    markSignedIn: () => queries.setQueryData(signedInKey, true),
+    markSignedOut: () => {
       // What was loaded for this user is also held in memory.
       queries.removeQueries({ predicate: ({ queryKey }) => queryKey[0] !== signedInKey[0] });
       queries.setQueryData(signedInKey, false);

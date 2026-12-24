@@ -1,5 +1,5 @@
 {
-  "id": "e8c8afdf-d5f9-424b-b9c3-cced392304ef",
+  "id": "9822f5b9-85d7-43fb-aeab-dff50a336af4",
   "prevId": "749345f9-e0f4-4f6b-8aa1-729f15a66816",
   "version": "7",
   "dialect": "postgresql",
@@ -121,6 +121,37 @@
           "onUpdate": "no action"
         }
       },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.address_limits": {
+      "name": "address_limits",
+      "schema": "",
+      "columns": {
+        "key": {
+          "name": "key",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "count": {
+          "name": "count",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "since": {
+          "name": "since",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "policies": {},

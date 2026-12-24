@@ -2,9 +2,9 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
-import { useReducedMotion } from 'react-native-reanimated';
 
 import { data } from '@/data';
+import { useReduceMotion } from '@/ui/reduce-motion';
 import { useSignedIn } from '@/ui/session';
 
 const queryClient = new QueryClient({
@@ -16,14 +16,14 @@ export default function RootLayout() {
   return (
     <QueryClientProvider client={queryClient}>
       <StatusBar style="dark" />
-      <Screens />
+      <Navigation />
     </QueryClientProvider>
   );
 }
 
-function Screens() {
+function Navigation() {
   const signedIn = useSignedIn();
-  const reduceMotion = useReducedMotion();
+  const reduceMotion = useReduceMotion();
 
   useEffect(() => {
     // Without a connection there is nothing to renew yet. The next launch tries again.

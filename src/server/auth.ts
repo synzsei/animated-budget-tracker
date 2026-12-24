@@ -1,15 +1,18 @@
 import { drizzleAdapter } from 'better-auth/adapters/drizzle';
 import { expo } from '@better-auth/expo';
+import { APIError, createAuthMiddleware } from 'better-auth/api';
 import { betterAuth } from 'better-auth/minimal';
 import { emailOTP } from 'better-auth/plugins/email-otp';
 import { runTask, StatusError } from 'expo-server';
 
+import { allowForAddress } from './address-limits';
 import { confirmEmail, passwordLength } from './confirm-email';
 import { getDatabase } from './database';
 import { getEmailSender } from './email';
 import { accounts, rateLimits, sessions, users, verifications } from './schema';
 
 const day = 24 * 60 * 60;
+const codeMinutes = 10;
 
 let auth: ReturnType<typeof createAuth> | undefined;
 
@@ -21,7 +24,13 @@ export function getAuth() {
 
 /** The user who sent this request. Without a valid session the request ends here with a 401. */
 export async function requireUser(request: Request) {
-  const session = await getAuth().api.getSession({ request, headers: request.headers, asResponse: false });
+  const session = await getAuth().api.getSession({
+    request,
+    headers: request.headers,
+    // Only the phone's own renewal may move the session's end, because only it hears the new date.
+    query: { disableRefresh: true },
+    asResponse: false,
+  });
   if (!session) throw new StatusError(401, 'Sign in first');
   return session.user;
 }
@@ -32,7 +41,7 @@ function createAuth() {
 
   const codes = emailOTP({
     otpLength: 6,
-    expiresIn: 10 * 60,
+    expiresIn: codeMinutes * 60,
     storeOTP: 'hashed',
     sendVerificationOnSignUp: true,
     disableSignUp: true,
@@ -42,7 +51,7 @@ function createAuth() {
       await getEmailSender().send({
         to: email,
         subject: `${otp} is your Sundown code`,
-        text: `Your Sundown confirmation code is ${otp}. It works for 10 minutes.\n\nIf you didn't ask for it, you can ignore this email.`,
+        text: `Your Sundown confirmation code is ${otp}. It works for ${codeMinutes} minutes.\n\nIf you didn't ask for it, you can ignore this email.`,
       });
     },
   });
@@ -81,17 +90,20 @@ function createAuth() {
       '/forget-password/email-otp',
     ],
     // In the database, because a server on Vercel can be many copies that share no memory.
-    // Each limit counts one network's calls to one endpoint.
+    // These count one network's calls to one endpoint. A mobile carrier can put many people on one
+    // network, so they are looser than the limits on each address in `limitCodes`.
     rateLimit: {
       enabled: true,
+      // In the database, because a server on Vercel can be many copies that share no memory.
       storage: 'database',
       customRules: {
-        '/sign-in/email': { window: 60, max: 5 },
-        '/sign-up/email': { window: 60, max: 5 },
-        '/email-otp/send-verification-otp': { window: 60, max: 3 },
-        '/confirm-email': { window: 60, max: 10 },
+        '/sign-in/email': { window: 60, max: 10 },
+        '/sign-up/email': { window: 60, max: 10 },
+        '/email-otp/send-verification-otp': { window: 60, max: 10 },
+        '/confirm-email': { window: 60, max: 20 },
       },
     },
+    hooks: { before: limitCodes },
     advanced: {
       // Emails go out after the answer, so that its timing doesn't show whether one was sent.
       backgroundTasks: { handler: (task) => runTask(() => task) },
@@ -105,6 +117,17 @@ function createAuth() {
     ],
   });
 }
+
+const limitCodes = createAuthMiddleware(async ({ path, body }) => {
+  if (typeof body?.email !== 'string') return;
+  const allowed =
+    path === '/sign-up/email' || path === '/email-otp/send-verification-otp'
+      ? await allowForAddress('send-code', body.email, 5)
+      : path === '/confirm-email'
+        ? await allowForAddress('guess-code', body.email, 15)
+        : true;
+  if (!allowed) throw new APIError('TOO_MANY_REQUESTS');
+});
 
 /** The addresses this server answers at. Only a development server accepts any. */
 function allowedHosts() {

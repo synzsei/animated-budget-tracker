@@ -3,6 +3,7 @@ import * as secureStorage from 'expo-secure-store';
 
 import { createDataLayer } from './data-layer';
 
+export type { Credentials } from './data-layer';
 export * from './errors';
 
 const serverUrl = process.env.EXPO_PUBLIC_SERVER_URL || developmentServerUrl();

@@ -1,7 +1,7 @@
 import { useMutation } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 
-import { data, WrongEmailOrPasswordError } from '@/data';
+import { data, type Credentials, WrongEmailOrPasswordError } from '@/data';
 
 import { Field, Notice, Paragraph, PillButton, Screen, Title } from './controls';
 import { messageFor } from './messages';
@@ -11,26 +11,28 @@ import { useSessionChange } from './session';
 export function ConfirmEmail({
   email,
   password,
+  sendCodeFirst = false,
   onBack,
-}: {
-  email: string;
-  password: string;
-  onBack: () => void;
-}) {
-  const { signedIn } = useSessionChange();
+}: Credentials & { sendCodeFirst?: boolean; onBack: () => void }) {
+  const { markSignedIn } = useSessionChange();
   const [code, setCode] = useState('');
   const confirm = useMutation({
     mutationFn: () => data.confirmEmail({ email, password, code }),
-    onSuccess: signedIn,
+    onSuccess: markSignedIn,
   });
   const resend = useMutation({ mutationFn: () => data.requestCode(email) });
+  const { mutate: sendCode } = resend;
   const problem = confirm.error ?? resend.error;
+
+  useEffect(() => {
+    if (sendCodeFirst) sendCode();
+  }, [sendCodeFirst, sendCode]);
 
   return (
     <Screen>
       <Title>Check your email</Title>
       <Paragraph>
-        {`We sent a 6-digit code to ${email}. Enter it here within 10 minutes.`}
+        {`Enter the 6-digit code we emailed to ${email}. It works for 10 minutes.`}
       </Paragraph>
       <Field
         label="6-digit code"
@@ -68,7 +70,7 @@ export function ConfirmEmail({
         busy={resend.isPending}
         onPress={() => {
           confirm.reset();
-          resend.mutate();
+          sendCode();
         }}
       />
       <PillButton quiet title="Back" onPress={onBack} />

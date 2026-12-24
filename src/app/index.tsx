@@ -7,9 +7,9 @@ import { messageFor } from '@/ui/messages';
 import { useSessionChange } from '@/ui/session';
 
 export default function HomeScreen() {
-  const { signedOut } = useSessionChange();
+  const { markSignedOut } = useSessionChange();
   const greeting = useQuery({ queryKey: ['greeting'], queryFn: () => data.loadGreeting() });
-  const signOut = useMutation({ mutationFn: () => data.signOut(), onSettled: signedOut });
+  const signOut = useMutation({ mutationFn: () => data.signOut(), onSettled: markSignedOut });
   const sessionEnded = greeting.error instanceof SignedOutError;
 
   return (

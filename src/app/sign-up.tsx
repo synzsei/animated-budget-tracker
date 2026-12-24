@@ -4,7 +4,7 @@ import { useState } from 'react';
 
 import { data } from '@/data';
 import { ConfirmEmail } from '@/ui/confirm-email';
-import { Field, Notice, Paragraph, PillButton, Screen, Title } from '@/ui/controls';
+import { EmailField, Field, Notice, Paragraph, PillButton, Screen, Title } from '@/ui/controls';
 import { messageFor } from '@/ui/messages';
 
 export default function SignUpScreen() {
@@ -20,14 +20,7 @@ export default function SignUpScreen() {
     <Screen>
       <Title>Create your account</Title>
       <Paragraph>We’ll email you a code to confirm the address.</Paragraph>
-      <Field
-        label="Email"
-        value={email}
-        onChangeText={setEmail}
-        autoComplete="email"
-        textContentType="username"
-        keyboardType="email-address"
-      />
+      <EmailField value={email} onChangeText={setEmail} />
       <Field
         label="Password, at least 8 characters"
         value={password}

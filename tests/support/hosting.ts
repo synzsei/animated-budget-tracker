@@ -12,7 +12,8 @@ const appDirectory = path.join(__dirname, '../../src/app');
 /**
  * Answers requests as the deployed server does, with Expo's own routing and error handling. API
  * routes are loaded from `src/app` instead of from an exported build, so new routes need no setup.
- * It uses the adapter that takes a web `Request`; Vercel's differs only in translating Node's.
+ * It uses the adapter that takes a web `Request`. Vercel's takes Node's requests, and finds out for
+ * itself how to finish work in the background.
  */
 export function createHostingHandler(): (request: Request) => Promise<Response> {
   const files = readdirSync(appDirectory, { recursive: true, encoding: 'utf8' })
@@ -47,7 +48,7 @@ export function createHostingHandler(): (request: Request) => Promise<Response> 
       await Promise.all(background);
       return response;
     } catch (error) {
-      // The host records an uncaught error as a crash and answers with a bare 500.
+      // `api/index.js` does the same on Vercel.
       console.error(error);
       return new Response('Internal server error', { status: 500 });
     }

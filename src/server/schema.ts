@@ -20,7 +20,7 @@ export const users = pgTable('users', {
   updatedAt: moment('updated_at').notNull().defaultNow(),
 });
 
-/** One row per phone that is signed in. */
+/** One row per sign-in, until the user signs out or the session runs out. */
 export const sessions = pgTable(
   'sessions',
   {
@@ -81,4 +81,11 @@ export const rateLimits = pgTable('rate_limits', {
   key: text().notNull().unique(),
   count: integer().notNull(),
   lastRequest: bigint('last_request', { mode: 'number' }).notNull(),
+});
+
+/** How often codes were sent to, or guessed for, each email address in the past hour. */
+export const addressLimits = pgTable('address_limits', {
+  key: text().primaryKey(),
+  count: integer().notNull(),
+  since: moment('since').notNull(),
 });

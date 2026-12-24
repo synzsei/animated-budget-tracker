@@ -7,14 +7,14 @@ The phone app and its server live in this one Expo project:
 | Path             | What it holds                                                                  |
 | ---------------- | ------------------------------------------------------------------------------ |
 | `src/app/`       | Screens, and the server's API routes (`+api.ts` files)                         |
-| `src/ui/`        | Controls and wording that the screens share                                    |
+| `src/ui/`        | What screens share: controls, wording, session state, the confirmation step    |
 | `src/data/`      | The phone data layer, the only thing screens talk to                           |
 | `src/server/`    | Database, sign-in and email. Import it only from API routes, never a screen    |
 | `api/`           | The entry point through which Vercel runs the API routes                       |
 | `drizzle/`       | Database migrations, applied in order                                          |
 | `tests/data/`    | Tests that use the phone data layer as a screen would                          |
 | `tests/server/`  | Tests that call the server API directly                                        |
-| `tests/support/` | The test server: the real API routes in front of a throwaway Postgres          |
+| `tests/support/` | The test server (real API routes, throwaway Postgres), and phones to use it    |
 
 ## Run the app
 

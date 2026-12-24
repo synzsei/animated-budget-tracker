@@ -69,6 +69,19 @@ export function Field({ label, ...input }: { label: string } & TextInputProps) {
   );
 }
 
+export function EmailField(input: Pick<TextInputProps, 'value' | 'onChangeText'>) {
+  return (
+    <Field
+      label="Email"
+      autoComplete="email"
+      // Lets the phone save and fill in the address together with the password.
+      textContentType="username"
+      keyboardType="email-address"
+      {...input}
+    />
+  );
+}
+
 export function PillButton({
   title,
   onPress,
