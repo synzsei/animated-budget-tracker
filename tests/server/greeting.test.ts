@@ -8,10 +8,17 @@ beforeAll(async () => {
 
 afterAll(() => server.stop());
 
-test('GET /api/greeting answers with the greeting as JSON', async () => {
+test('GET /api/greeting is refused without a session', async () => {
   const response = await server.fetch(`${server.url}/api/greeting`);
 
-  expect(response.status).toBe(200);
-  expect(response.headers.get('content-type')).toContain('application/json');
-  expect(await response.json()).toEqual({ message: 'Hello from the Sundown database' });
+  expect(response.status).toBe(401);
+  expect(await response.text()).not.toContain('Hello');
+});
+
+test('GET /api/greeting is refused with a made-up session', async () => {
+  const response = await server.fetch(`${server.url}/api/greeting`, {
+    headers: { cookie: '__Secure-better-auth.session_token=made-up.made-up' },
+  });
+
+  expect(response.status).toBe(401);
 });

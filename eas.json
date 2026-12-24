@@ -8,7 +8,7 @@
       "distribution": "internal",
       "withoutCredentials": true,
       "env": {
-        "EXPO_PUBLIC_SERVER_URL": "https://sundown.expo.app"
+        "EXPO_PUBLIC_SERVER_URL": "https://sundown-budget.vercel.app"
       },
       "android": {
         "buildType": "apk"

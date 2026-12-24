@@ -4,14 +4,19 @@ import { migrate } from 'drizzle-orm/pglite/migrator';
 import path from 'node:path';
 
 import { replaceDatabase } from '@/server/database';
+import { replaceEmailSender, type Email } from '@/server/email';
 
-import { createHostingHandler } from './expo-hosting';
+import { createHostingHandler } from './hosting';
 
 const migrationsFolder = path.join(__dirname, '../../drizzle');
 
+const host = 'sundown.test';
+
+type Fetch = (input: string, init?: RequestInit) => Promise<Response>;
+
 /**
  * The real server handlers in front of a throwaway Postgres database, built by the same migrations
- * as the deployed one. `fetch` stands in for the phone's network.
+ * as the deployed one, with emails kept instead of sent. `fetch` stands in for the phone's network.
  */
 export async function startTestServer() {
   const postgres = await startPostgres();
@@ -19,17 +24,33 @@ export async function startTestServer() {
   await migrate(database, { migrationsFolder });
   replaceDatabase(database);
 
+  const emails: Email[] = [];
+  replaceEmailSender({ send: async (email) => void emails.push(email) });
+  process.env.BETTER_AUTH_SECRET = 'only-for-tests-and-long-enough-to-be-accepted';
+  // Vercel tells the server which address it answers at.
+  process.env.VERCEL_URL = host;
+
   const handle = createHostingHandler();
   let network: 'online' | 'offline' | 'silent' = 'online';
+  let networksJoined = 0;
 
-  return {
-    url: 'https://sundown.test',
-    fetch: async (input: string, init?: RequestInit): Promise<Response> => {
+  /** Each network has its own internet address, which the host passes on and rate limits count by. */
+  function joinNetwork(): Fetch {
+    const address = `203.0.113.${++networksJoined}`;
+    return async (input, init) => {
       // The message React Native gives when there is no connection.
       if (network === 'offline') throw new TypeError('Network request failed');
       if (network === 'silent') return neverAnswer(init?.signal);
-      return handle(new Request(input, init));
-    },
+      const request = new Request(input, init);
+      request.headers.set('x-forwarded-for', address);
+      return handle(request);
+    };
+  }
+
+  return {
+    url: `https://${host}`,
+    fetch: joinNetwork(),
+    joinNetwork,
     goOnline: () => {
       network = 'online';
     },
@@ -39,6 +60,13 @@ export async function startTestServer() {
     /** Requests leave the phone but nothing comes back, as on a poor connection. */
     stopAnswering: () => {
       network = 'silent';
+    },
+    emailsTo: (address: string) => emails.filter((email) => email.to === address),
+    /** The code in the newest email to this address. */
+    codeSentTo(address: string): string {
+      const code = this.emailsTo(address).at(-1)?.text.match(/\b\d{6}\b/)?.[0];
+      if (!code) throw new Error(`No code was sent to ${address}`);
+      return code;
     },
     stop: () => postgres.close(),
   };
