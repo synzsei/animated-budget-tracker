@@ -1,0 +1,30 @@
+{
+  "expo": {
+    "name": "Sundown",
+    "slug": "sundown",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "scheme": "sundown",
+    "owner": "deyvtech",
+    "userInterfaceStyle": "light",
+    "android": {
+      "package": "com.deyvtech.sundown"
+    },
+    "ios": {
+      "bundleIdentifier": "com.deyvtech.sundown"
+    },
+    "web": {
+      "output": "server"
+    },
+    "plugins": ["expo-router"],
+    "experiments": {
+      "typedRoutes": true,
+      "reactCompiler": true
+    },
+    "extra": {
+      "eas": {
+        "projectId": "79e77ff0-719d-44e9-b5f8-fbb55da2b752"
+      }
+    }
+  }
+}
