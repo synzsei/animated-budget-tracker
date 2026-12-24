@@ -4,6 +4,7 @@ import { migrate } from 'drizzle-orm/pglite/migrator';
 import path from 'node:path';
 
 import { replaceDatabase } from '@/server/database';
+import { replaceEmailSender, type Email } from '@/server/email';
 
 import { createHostingHandler } from './expo-hosting';
 
@@ -17,18 +18,35 @@ export async function startTestServer() {
   const postgres = await startPostgres();
   const database = drizzle(postgres);
   await migrate(database, { migrationsFolder });
+  // Neon's HTTP driver, which the deployed server uses, throws the same way.
+  database.transaction = () => {
+    throw new Error('No transactions support in neon-http driver');
+  };
   replaceDatabase(database);
+
+  const url = 'https://sundown.test';
+  process.env.BETTER_AUTH_URL = url;
+  process.env.BETTER_AUTH_SECRET = 'only-for-tests-and-long-enough-to-be-accepted';
+
+  const emails: Email[] = [];
+  replaceEmailSender({
+    send: async (email) => {
+      emails.push(email);
+    },
+  });
 
   const handle = createHostingHandler();
   let network: 'online' | 'offline' | 'silent' = 'online';
 
   return {
-    url: 'https://sundown.test',
-    fetch: async (input: string, init?: RequestInit): Promise<Response> => {
+    url,
+    /** Every email the server has sent, oldest first. None of them leaves the test. */
+    emails,
+    fetch: async (input: string, init?: RequestInit, ip = '203.0.113.1'): Promise<Response> => {
       // The message React Native gives when there is no connection.
       if (network === 'offline') throw new TypeError('Network request failed');
       if (network === 'silent') return neverAnswer(init?.signal);
-      return handle(new Request(input, init));
+      return handle(new Request(input, init), ip);
     },
     goOnline: () => {
       network = 'online';

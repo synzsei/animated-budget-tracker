@@ -15,14 +15,20 @@
     "deploy": "expo export --platform web --no-ssg && npx eas-cli@latest deploy --prod --environment production"
   },
   "dependencies": {
+    "@better-auth/expo": "^1.7.32",
     "@neondatabase/serverless": "^1.2.2",
     "@tanstack/react-query": "^5.108.9",
+    "better-auth": "^1.7.32",
     "drizzle-orm": "^0.45.4",
     "expo": "~58.1.5",
     "expo-constants": "~58.0.16",
     "expo-linking": "~58.0.18",
+    "expo-network": "~58.0.6",
     "expo-router": "~58.1.2",
+    "expo-secure-store": "~58.0.4",
+    "expo-server": "~58.1.2",
     "expo-status-bar": "~58.0.6",
+    "expo-web-browser": "~58.1.0",
     "react": "19.3.0",
     "react-dom": "19.3.0",
     "react-native": "0.88.2",
@@ -42,13 +48,9 @@
     "drizzle-kit": "^0.31.11",
     "eslint": "^9.39.5",
     "eslint-config-expo": "~58.0.4",
-    "expo-server": "~58.1.2",
     "jest": "^30.5.2",
     "jest-expo": "~58.0.18",
     "typescript": "~6.0.3"
-  },
-  "jest": {
-    "preset": "jest-expo"
   },
   "engines": {
     "node": "^22.13.0 || >=24.3.0"

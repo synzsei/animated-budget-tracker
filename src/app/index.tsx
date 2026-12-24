@@ -1,41 +1,39 @@
 import { useQuery } from '@tanstack/react-query';
-import { ActivityIndicator, Button, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, StyleSheet, Text } from 'react-native';
 
-import { data, serverUrl, ServerUnreachableError } from '@/data';
+import { useAccount, useSignOut } from '@/account-state';
+import { data, serverUrl } from '@/data';
+import { Button } from '@/ui/button';
+import { explain } from '@/ui/explain';
+import { FormScreen } from '@/ui/form-screen';
+import { Message } from '@/ui/message';
+import { colors } from '@/ui/theme';
 
 export default function HomeScreen() {
-  const greeting = useQuery({ queryKey: ['greeting'], queryFn: () => data.loadGreeting() });
+  const account = useAccount();
+  const greeting = useQuery({ queryKey: ['greeting'], queryFn: data.loadGreeting });
+  const signOut = useSignOut();
 
   return (
-    <View style={styles.screen}>
+    <FormScreen title="You're signed in" intro={account?.email ?? ''}>
       {greeting.isFetching ? (
-        <ActivityIndicator accessibilityLabel="Loading" />
+        <ActivityIndicator accessibilityLabel="Loading" color={colors.ink} />
       ) : greeting.error ? (
         <>
-          <Text accessibilityRole="alert" style={styles.message}>
-            {greeting.error instanceof ServerUnreachableError
-              ? "Sundown can't reach its server. Check your connection and try again."
-              : 'Something went wrong on the server. Try again in a moment.'}
-          </Text>
-          <Button title="Try again" onPress={() => greeting.refetch()} />
+          <Message kind="problem">{explain(greeting.error)}</Message>
+          <Button title="Try again" look="plain" onPress={() => greeting.refetch()} />
         </>
       ) : (
-        <Text style={styles.message}>{greeting.data}</Text>
+        <Text style={styles.greeting}>{greeting.data}</Text>
       )}
+      {signOut.error && <Message kind="problem">{explain(signOut.error)}</Message>}
+      <Button title="Sign out" onPress={() => signOut.mutate()} busy={signOut.isPending} />
       <Text style={styles.source}>Server: {serverUrl || 'this development server'}</Text>
-    </View>
+    </FormScreen>
   );
 }
 
 const styles = StyleSheet.create({
-  screen: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 16,
-    padding: 24,
-    backgroundColor: '#f2f2f2',
-  },
-  message: { fontSize: 20, textAlign: 'center', color: '#1c1c1e' },
-  source: { fontSize: 13, color: '#6b6b70' },
+  greeting: { fontSize: 20, color: colors.ink },
+  source: { fontSize: 13, color: colors.quietInk },
 });
