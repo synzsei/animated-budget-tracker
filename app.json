@@ -1,0 +1,18 @@
+{
+  "expo": {
+    "name": "Sundown",
+    "slug": "sundown",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "scheme": "sundown",
+    "userInterfaceStyle": "light",
+    "web": {
+      "output": "server"
+    },
+    "plugins": ["expo-router"],
+    "experiments": {
+      "typedRoutes": true,
+      "reactCompiler": true
+    }
+  }
+}
