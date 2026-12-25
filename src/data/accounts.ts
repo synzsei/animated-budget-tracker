@@ -20,6 +20,8 @@ export type Account = { email: string };
 export type Credentials = { email: string; password: string };
 
 const scheme = 'sundown';
+/** How the server recognises the app. Expo Go would otherwise name itself, and be refused. */
+const fromApp = { 'expo-origin': `${scheme}://` };
 const storagePrefix = 'sundown';
 const accountKey = `${storagePrefix}_account`;
 /** Where Better Auth's Expo plugin keeps the session token. */
@@ -47,7 +49,12 @@ export function createAccounts({
 }) {
   const auth = createAuthClient({
     baseURL: server.baseUrl,
-    fetchOptions: { customFetchImpl: (url, init) => server.fetch(String(url), init) },
+    fetchOptions: {
+      customFetchImpl: (url, init) => {
+        const headers = { ...Object.fromEntries(new Headers(init?.headers)), ...fromApp };
+        return server.fetch(String(url), { ...init, headers });
+      },
+    },
     plugins: [expoClient({ scheme, storagePrefix, storage: secureStorage, disableCache: true })],
   });
 
@@ -173,7 +180,7 @@ export function createAccounts({
         headers: {
           ...(await sessionHeaders()),
           'content-type': 'application/json',
-          'expo-origin': `${scheme}://`,
+          ...fromApp,
         },
         body: '{}',
       });

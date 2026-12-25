@@ -1,3 +1,5 @@
+import Constants, { ExecutionEnvironment } from 'expo-constants';
+
 import { ServerUnreachableError, SignedOutError } from '@/data/errors';
 
 import { days, minutes, withClock } from '../support/clock';
@@ -40,6 +42,23 @@ test('the address is recognised with capitals and spaces around it', async () =>
   await data.signIn({ email: ' Ben@Example.com ', password });
 
   expect(await data.loadAccount()).toEqual({ email: 'ben@example.com' });
+});
+
+test('the app works in Expo Go as well, which has a link scheme of its own', async () => {
+  const { expoConfig } = Constants;
+  const changes = [
+    jest.replaceProperty(Constants, 'executionEnvironment', ExecutionEnvironment.StoreClient),
+    jest.replaceProperty(Constants, 'expoConfig', { ...expoConfig!, hostUri: '192.168.1.2:8081' }),
+  ];
+  try {
+    const data = await signUpOn(createPhone(server), server, 'expo-go@example.com');
+    await data.signOut();
+    await data.signIn({ email: 'expo-go@example.com', password });
+
+    expect(await data.loadGreeting()).toBe('Hello from the Sundown database');
+  } finally {
+    changes.forEach((change) => change.restore());
+  }
 });
 
 describe('after closing and reopening the app', () => {

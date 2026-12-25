@@ -6,8 +6,8 @@ jest.mock('expo-constants', () => {
     ...actual,
     __esModule: true,
     default: Object.create(actual.default, {
-      expoConfig: { value: expo },
-      executionEnvironment: { value: 'standalone' },
+      expoConfig: { value: expo, writable: true, configurable: true },
+      executionEnvironment: { value: 'standalone', writable: true, configurable: true },
     }),
   };
 });
