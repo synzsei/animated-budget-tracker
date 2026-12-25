@@ -12,7 +12,8 @@
     "lint": "expo lint",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "node --env-file-if-exists=.env.local scripts/migrate.mjs",
-    "deploy": "expo export --platform web --no-ssg && npx eas-cli@latest deploy --prod --environment production"
+    "build:server": "expo export --platform web --no-ssg",
+    "deploy": "npx vercel@latest deploy --prod"
   },
   "dependencies": {
     "@better-auth/expo": "^1.7.32",

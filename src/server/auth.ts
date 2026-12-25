@@ -27,8 +27,8 @@ function createAuth() {
   if (!secret) throw new Error('BETTER_AUTH_SECRET is not set');
 
   return betterAuth({
-    // The deployed server's requests carry the address of one deployment, not the public one, so
-    // the public one has to be configured. A development server can go by the request.
+    // Every deployment also has an address of its own, so the public one has to be configured. A
+    // development server can go by the request.
     baseURL: process.env.BETTER_AUTH_URL,
     secret,
     trustedOrigins: ['sundown://'],
@@ -78,7 +78,7 @@ function createAuth() {
     advanced: {
       // The default, except that Better Auth would skip the check in tests.
       disableOriginCheck: false,
-      // Set by Expo Hosting, so a caller can't choose it.
+      // Set by Vercel, so a caller can't choose it.
       ipAddress: { ipAddressHeaders: ['x-real-ip'] },
       // Emails are sent after the response, so its timing doesn't tell whether one was sent.
       backgroundTasks: { handler: (task) => runTask(() => task) },

@@ -1,0 +1,12 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": null,
+  "buildCommand": "npm run build:server",
+  "outputDirectory": "dist/client",
+  "regions": ["sin1"],
+  "functions": {
+    "api/index.js": { "includeFiles": "dist/server/**" }
+  },
+  "rewrites": [{ "source": "/(.*)", "destination": "/api" }],
+  "git": { "deploymentEnabled": false }
+}

@@ -265,7 +265,8 @@ describe('a request for data', () => {
 
   test('is refused once the session was signed out', async () => {
     const cookie = cookieFrom(await signUpAndConfirm('quin@example.com'));
-    const signedOut = await newCaller().post('/sign-out', {}, { cookie });
+    const fromApp = { cookie, 'expo-origin': 'sundown://' };
+    const signedOut = await newCaller().post('/sign-out', {}, fromApp);
     expect(signedOut.status).toBe(200);
 
     expect((await requestData(cookie)).status).toBe(401);

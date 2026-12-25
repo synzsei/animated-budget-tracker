@@ -6,7 +6,7 @@ import path from 'node:path';
 import { replaceDatabase } from '@/server/database';
 import { replaceEmailSender, type Email } from '@/server/email';
 
-import { createHostingHandler } from './expo-hosting';
+import { startVercel } from './vercel';
 
 const migrationsFolder = path.join(__dirname, '../../drizzle');
 
@@ -35,7 +35,7 @@ export async function startTestServer() {
     },
   });
 
-  const handle = createHostingHandler();
+  const vercel = await startVercel();
   let network: 'online' | 'offline' | 'silent' = 'online';
 
   return {
@@ -46,7 +46,7 @@ export async function startTestServer() {
       // The message React Native gives when there is no connection.
       if (network === 'offline') throw new TypeError('Network request failed');
       if (network === 'silent') return neverAnswer(init?.signal);
-      return handle(new Request(input, init), ip);
+      return vercel.fetch(new Request(input, init), ip);
     },
     goOnline: () => {
       network = 'online';
@@ -58,7 +58,10 @@ export async function startTestServer() {
     stopAnswering: () => {
       network = 'silent';
     },
-    stop: () => postgres.close(),
+    stop: async () => {
+      await vercel.stop();
+      await postgres.close();
+    },
   };
 }
 
