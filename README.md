@@ -10,6 +10,7 @@ The phone app and its server live in this one Expo project:
 | `src/ui/`        | What screens are built from: buttons, fields, messages                         |
 | `src/account-…`  | Who is signed in, for screens, and the rules for passwords and codes           |
 | `src/data/`      | The phone data layer, the only thing screens talk to                           |
+| `api/`           | Where Vercel hands requests to the server. New API routes don't go here        |
 | `src/server/`    | Database, accounts and email. Import it only from API routes, never a screen   |
 | `drizzle/`       | Database migrations, applied in order                                          |
 | `tests/data/`    | Tests that use the phone data layer as a screen would                          |
@@ -30,7 +31,7 @@ cp .env.example .env.local
 
 Fill in `.env.local`:
 
-- To use the **deployed server**, set `EXPO_PUBLIC_SERVER_URL` to `https://sundown.expo.app`. You don't need anything else.
+- To use the **deployed server**, set `EXPO_PUBLIC_SERVER_URL` to `https://sundown-six-kappa.vercel.app`. You don't need anything else.
 - To use a **development server** on your computer, set `DATABASE_URL` to a Neon connection string, set `BETTER_AUTH_SECRET`, `RESEND_API_KEY` and `EMAIL_FROM` as `.env.example` describes, and leave `EXPO_PUBLIC_SERVER_URL` and `BETTER_AUTH_URL` empty.
 
 ```bash
@@ -87,12 +88,16 @@ Migrations that already ran are skipped, so running it twice is safe.
 
 ## Deploy the server
 
-The server runs on Expo Hosting at `https://sundown.expo.app` and reads the Neon project `sundown`, in Singapore. The app is linked to the Expo project `@deyvtech/sundown`, whose production environment holds what `.env.example` lists, except `EXPO_PUBLIC_SERVER_URL`. There, `BETTER_AUTH_URL` is `https://sundown.expo.app`.
+The server runs on Vercel at `https://sundown-six-kappa.vercel.app`, in Singapore, next to the Neon project `sundown` that it reads. [`docs/adr/0002-run-the-server-on-vercel.md`](docs/adr/0002-run-the-server-on-vercel.md) says why it isn't on Expo Hosting. `vercel.json` holds the build settings, and `api/index.js` passes every request on to Expo Router. The Vercel project `sundown` holds what `.env.example` lists for production, except `EXPO_PUBLIC_SERVER_URL`. There, `BETTER_AUTH_URL` is `https://sundown-six-kappa.vercel.app`.
 
-Sign in once with an Expo account that can use that project:
+Once per computer, sign in to Vercel and choose the existing project `sundown`:
 
 ```bash
-npx eas-cli@latest login
+npx vercel@latest login
+```
+
+```bash
+npx vercel@latest link
 ```
 
 For each deployment, set `DATABASE_URL` in `.env.local` to the deployed server's database and apply the migrations with `npm run db:migrate`. Then:
@@ -101,14 +106,16 @@ For each deployment, set `DATABASE_URL` in `.env.local` to the deployed server's
 npm run deploy
 ```
 
-To add or change one of those variables, store it and deploy again. The command asks for the value, so it stays out of your shell history. Use `sensitive`, because Expo Hosting can't read variables marked `secret`.
+Pushing to GitHub doesn't deploy anything, because migrations have to run first.
+
+To add one of those variables, store it and deploy again. The command asks for the value, so it stays out of your shell history.
 
 ```bash
-npx eas-cli@latest env:set production --name DATABASE_URL --visibility sensitive
+npx vercel@latest env add RESEND_API_KEY production --sensitive
 ```
 
-In a Claude Code cloud session, set `NODE_USE_ENV_PROXY=1` when migrating, and set `EXPO_TOKEN` to any placeholder when deploying, because the session's proxy adds the real token.
+In a Claude Code cloud session, set `NODE_USE_ENV_PROXY=1` when migrating.
 
 ## Secrets
 
-Secrets belong in `.env.local`, which git ignores, and in Expo's environment variables. Changing `BETTER_AUTH_SECRET` signs everyone out. Anything named `EXPO_PUBLIC_…` is built into the app where anyone can read it, so never use that prefix for a secret.
+Secrets belong in `.env.local`, which git ignores, and in Vercel's environment variables. Changing `BETTER_AUTH_SECRET` signs everyone out. Anything named `EXPO_PUBLIC_…` is built into the app where anyone can read it, so never use that prefix for a secret.
